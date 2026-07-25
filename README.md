@@ -47,3 +47,34 @@ Both pages use the **same 16-part BOM**.
 ## Ask (lean pilot)
 
 Target **~$10K** (range **$5K–$15K**) for a measured field pilot — hardware kit, firmware, verification pipeline, and farmer/buyer proof surfaces.
+
+## Published site
+
+- **Live (GitHub Pages):** https://muhunga123.github.io/terracore-pitch/
+- **Deck:** https://muhunga123.github.io/terracore-pitch/
+- **TC-SEN study:** https://muhunga123.github.io/terracore-pitch/tc-sen.html
+- **Source repo:** https://github.com/Muhunga123/terracore-pitch
+
+The pitch deck copy references `terracore-demo.vercel.app`. That hostname is on Vercel but not yet wired to this project (CLI login failed here). To match the deck branding:
+
+1. Sign in at [vercel.com](https://vercel.com) and **Add New → Project**.
+2. Import `Muhunga123/terracore-pitch` from GitHub (no build command; output is the repo root).
+3. Set the project name to **`terracore-demo`** so production is `https://terracore-demo.vercel.app`.
+4. Deploy. `vercel.json` in the repo sets asset caching; `/tc-sen.html` is served as a static file.
+
+### Redeploy GitHub Pages
+
+Push to `main`; Pages serves from the branch root automatically.
+
+```bash
+git push origin main
+```
+
+### Redeploy via Vercel CLI (optional)
+
+```bash
+cd terracore-pitch
+npx vercel login
+npx vercel --prod
+```
+
