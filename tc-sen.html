@@ -1,0 +1,1538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>TC-SEN — Interactive Study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F5F5F7;
+    --bg2:#E8E8ED;
+    --ink:#1D1D1F;
+    --muted:#86868B;
+    --muted2:#6E6E73;
+    --accent:#248A5C;
+    --accent-soft:#7FD3A8;
+    --accent-ink:#0F5137;
+    --glass:rgba(255,255,255,.68);
+    --glass-strong:rgba(255,255,255,.86);
+    --line:rgba(0,0,0,.07);
+    --line2:rgba(0,0,0,.12);
+    --shadow:0 8px 40px rgba(0,0,0,.06);
+    --shadow-lg:0 28px 90px rgba(0,0,0,.1);
+    --sans:'Inter',-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+    --ease:cubic-bezier(.22,1,.36,1);
+    --ease-spring:cubic-bezier(.34,1.35,.64,1);
+    --rail:88px;
+    --panel:312px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{
+    height:100%;overflow:hidden;
+    background:
+      radial-gradient(110% 80% at 50% -10%, #FFFFFF 0%, var(--bg) 42%, var(--bg2) 100%);
+    color:var(--ink);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+    letter-spacing:-.011em;
+  }
+  a{color:inherit;text-decoration:none}
+  button{font-family:inherit}
+
+  /* ——— shell: top bar + 3 columns + bottom HUD ——— */
+  .shell{
+    position:fixed;inset:0;z-index:1;
+    display:grid;
+    grid-template-columns:var(--rail) minmax(0,1fr) var(--panel);
+    grid-template-rows:64px minmax(0,1fr) 88px;
+    gap:0;
+  }
+
+  .topbar{
+    grid-column:1 / -1;
+    display:grid;grid-template-columns:var(--rail) 1fr var(--panel);
+    align-items:center;
+    padding:0 20px;
+    border-bottom:1px solid var(--line);
+    background:rgba(245,245,247,.72);
+    backdrop-filter:saturate(180%) blur(24px);
+    -webkit-backdrop-filter:saturate(180%) blur(24px);
+    z-index:20;
+  }
+  .topbar .left{display:flex;align-items:center;gap:12px}
+  .exit{
+    width:36px;height:36px;border-radius:50%;
+    display:grid;place-items:center;
+    background:var(--glass);border:1px solid var(--line);
+    color:var(--muted2);font-size:16px;font-weight:500;
+    box-shadow:var(--shadow);transition:transform .25s var(--ease),background .2s,color .2s;
+  }
+  .exit:hover{color:var(--ink);background:var(--glass-strong);transform:scale(1.04)}
+  .exit:active{transform:scale(.96)}
+  .topbar .crumb{
+    font-size:12px;font-weight:500;color:var(--muted);
+    letter-spacing:-.01em;
+  }
+  .topbar .crumb b{color:var(--ink);font-weight:600}
+  .topbar .center{text-align:center;pointer-events:none}
+  .topbar .mark{
+    font-size:10px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;
+    color:var(--muted);margin-bottom:2px;
+  }
+  .topbar h1{
+    font-size:17px;font-weight:700;letter-spacing:-.035em;line-height:1.1;
+  }
+  .topbar .right{
+    display:flex;justify-content:flex-end;align-items:center;gap:10px;
+  }
+  .badge{
+    font-family:var(--mono);font-size:10px;font-weight:500;
+    letter-spacing:.06em;color:var(--accent);
+    background:rgba(36,138,92,.08);border:1px solid rgba(36,138,92,.16);
+    padding:6px 12px;border-radius:980px;
+  }
+
+  /* ——— left rail: parts ——— */
+  .rail{
+    grid-row:2;grid-column:1;
+    display:flex;flex-direction:column;
+    border-right:1px solid var(--line);
+    background:rgba(255,255,255,.42);
+    backdrop-filter:saturate(160%) blur(20px);
+    -webkit-backdrop-filter:saturate(160%) blur(20px);
+    z-index:15;min-height:0;
+  }
+  .rail-head{
+    padding:22px 12px 14px;
+    flex:none;text-align:center;
+  }
+  .rail-head .k{
+    font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--muted);margin-bottom:6px;
+  }
+  .rail-head .t{
+    font-size:13px;font-weight:700;letter-spacing:-.02em;line-height:1.2;
+  }
+  .rail-head .s{display:none}
+  .rail-list{
+    flex:1;overflow-y:auto;overflow-x:hidden;
+    padding:4px 10px 20px;
+    scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.15) transparent;
+  }
+  .rail-list::-webkit-scrollbar{width:3px}
+  .rail-list::-webkit-scrollbar-thumb{background:rgba(0,0,0,.14);border-radius:4px}
+
+  .part-btn{
+    width:100%;display:grid;place-items:center;
+    appearance:none;border:0;cursor:pointer;
+    background:transparent;color:var(--ink);
+    padding:8px 0;border-radius:14px;margin-bottom:2px;
+    transition:background .22s var(--ease),transform .18s var(--ease);
+  }
+  .part-btn:hover{background:rgba(0,0,0,.035)}
+  .part-btn:active{transform:scale(.96)}
+  .part-btn.on{
+    background:rgba(36,138,92,.1);
+    box-shadow:inset 0 0 0 1px rgba(36,138,92,.2);
+  }
+  .part-btn .n{
+    font-family:var(--mono);font-size:12px;font-weight:600;
+    width:40px;height:40px;border-radius:50%;
+    display:grid;place-items:center;
+    color:var(--muted2);background:rgba(0,0,0,.04);
+    transition:background .22s,color .22s,transform .22s var(--ease);
+  }
+  .part-btn.on .n{background:var(--accent);color:#fff;transform:scale(1.06)}
+  .part-btn .meta{display:none}
+
+  /* ——— center stage: text-free ——— */
+  .stage-wrap{
+    grid-row:2;grid-column:2;
+    position:relative;min-width:0;min-height:0;
+    z-index:1;
+  }
+  .stage-grid{
+    position:absolute;inset:0;pointer-events:none;
+    background:
+      linear-gradient(180deg, transparent 50%, rgba(0,0,0,.028) 100%),
+      radial-gradient(ellipse 55% 40% at 50% 72%, rgba(255,255,255,.55), transparent 70%);
+  }
+  .floor-glow{
+    position:absolute;left:50%;bottom:8%;width:min(480px,70%);height:90px;
+    transform:translateX(-50%);pointer-events:none;
+    background:radial-gradient(ellipse at center, rgba(127,211,168,.2), transparent 72%);
+    filter:blur(24px);
+  }
+  .vignette{
+    position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse 68% 58% at 50% 44%, transparent 42%, rgba(0,0,0,.04) 100%);
+  }
+  #stage{position:absolute;inset:0}
+  #cv{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+  #cv:active{cursor:grabbing}
+
+  .stage-hint{
+    position:absolute;top:20px;left:50%;transform:translateX(-50%);
+    z-index:8;pointer-events:none;
+    font-size:12px;font-weight:500;color:var(--muted2);
+    background:var(--glass);backdrop-filter:saturate(180%) blur(20px);
+    -webkit-backdrop-filter:saturate(180%) blur(20px);
+    border:1px solid var(--line);padding:7px 16px;border-radius:980px;
+    box-shadow:var(--shadow);letter-spacing:-.01em;white-space:nowrap;
+    transition:opacity .45s var(--ease),transform .45s var(--ease);
+  }
+  .stage-hint.hide{opacity:0;transform:translateX(-50%) translateY(-8px)}
+
+  /* ——— CAD exploded overlay: leader lines + colored labels in the margins ——— */
+  .cad-overlay{
+    position:absolute;inset:0;z-index:7;pointer-events:none;
+    opacity:0;transition:opacity .55s var(--ease);
+  }
+  .cad-overlay.on{opacity:1}
+  .cad-overlay.on .cadgrp{pointer-events:auto;cursor:pointer}
+  .cad-hit{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke}
+  .cad-lead{
+    fill:none;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;
+    stroke-dasharray:2.5 7;opacity:.82;pointer-events:none;
+    transition:stroke-width .28s var(--ease),opacity .28s var(--ease);
+  }
+  .cad-dot{
+    stroke:#ffffff;stroke-width:1.2;pointer-events:none;
+    transition:r .28s var(--ease),opacity .28s var(--ease);
+  }
+  .cad-badge-hit{fill:transparent;pointer-events:all;cursor:pointer}
+  .cad-num{font-family:var(--mono);font-size:10px;font-weight:700;fill:#ffffff;text-anchor:middle;pointer-events:none}
+  .cad-label{
+    font-family:var(--sans);font-size:12.5px;font-weight:600;fill:var(--ink);
+    paint-order:stroke;stroke:rgba(255,255,255,.94);stroke-width:3.2px;stroke-linejoin:round;
+    letter-spacing:-.01em;pointer-events:none;
+    transition:fill .28s var(--ease);
+  }
+  .cad-sub{
+    font-family:var(--sans);font-size:10px;font-weight:400;fill:var(--muted2);
+    paint-order:stroke;stroke:rgba(255,255,255,.9);stroke-width:2.6px;stroke-linejoin:round;
+    pointer-events:none;transition:fill .28s var(--ease);
+  }
+  .cadgrp.hot .cad-lead{stroke-width:2.1;opacity:1;stroke-dasharray:3.5 5.5;animation:cad-dash .75s linear infinite}
+  .cadgrp.hot .cad-dot{opacity:1}
+  .cadgrp.hot .cad-label{fill:var(--accent)}
+  .cadgrp.hot .cad-sub{fill:var(--muted)}
+  @keyframes cad-dash{to{stroke-dashoffset:-17}}
+
+  /* ——— isolate callout: dotted leader back to the part's slot in the node ——— */
+  .cad-overlay .isogrp{display:none}
+  .cad-overlay.isomode .cadgrp{display:none}
+  .cad-overlay.isomode .isogrp{display:block}
+  .iso-lead{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:1.5 6;stroke-linecap:round;opacity:.9}
+  .iso-ring{fill:none;stroke:var(--accent);stroke-width:1.5;opacity:.85}
+  .iso-ringdot{fill:var(--accent)}
+  .iso-tag{
+    font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.16em;
+    fill:var(--muted2);text-anchor:middle;
+    paint-order:stroke;stroke:rgba(255,255,255,.92);stroke-width:2.4px;stroke-linejoin:round;
+  }
+
+  /* hotspots removed — selection is centered mesh + right panel only */
+
+  /* ——— right panel ——— */
+  .panel{
+    grid-row:2;grid-column:3;
+    display:flex;flex-direction:column;
+    border-left:1px solid var(--line);
+    background:rgba(255,255,255,.5);
+    backdrop-filter:saturate(160%) blur(22px);
+    -webkit-backdrop-filter:saturate(160%) blur(22px);
+    z-index:15;min-height:0;padding:28px 26px 24px;
+    transition:background .35s;
+  }
+  .panel.live{background:rgba(255,255,255,.72)}
+  .panel-empty{
+    flex:1;display:flex;flex-direction:column;justify-content:center;
+    transition:opacity .35s var(--ease);
+  }
+  .panel-empty.hide{display:none}
+  .panel-empty .glyph{
+    width:44px;height:44px;border-radius:14px;
+    background:rgba(36,138,92,.08);border:1px solid rgba(36,138,92,.14);
+    display:grid;place-items:center;margin-bottom:18px;color:var(--accent);font-size:18px;
+  }
+  .panel-empty h2{
+    font-size:22px;font-weight:700;letter-spacing:-.03em;line-height:1.2;margin-bottom:10px;
+  }
+  .panel-empty p{font-size:13px;line-height:1.55;color:var(--muted2);max-width:22em}
+
+  .panel-body{
+    flex:1;display:none;flex-direction:column;min-height:0;
+    animation:panelIn .45s var(--ease) both;
+  }
+  .panel-body.open{display:flex}
+  @keyframes panelIn{
+    from{opacity:0;transform:translateY(10px)}
+    to{opacity:1;transform:none}
+  }
+  .panel .id{
+    font-family:var(--mono);font-size:11px;font-weight:500;
+    color:var(--accent);letter-spacing:.12em;text-transform:uppercase;
+    margin-bottom:12px;
+  }
+  .panel h3{
+    font-size:26px;font-weight:700;letter-spacing:-.035em;
+    line-height:1.12;margin-bottom:14px;
+  }
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+  .chip{
+    font-size:11px;font-weight:500;color:var(--muted2);
+    background:rgba(0,0,0,.04);border:1px solid var(--line);
+    padding:5px 10px;border-radius:980px;letter-spacing:-.01em;
+  }
+  .chip.accent{
+    color:var(--accent-ink);background:rgba(127,211,168,.28);
+    border-color:rgba(36,138,92,.16);
+  }
+  .panel .desc{
+    font-size:14px;line-height:1.6;color:var(--muted2);
+    letter-spacing:-.01em;flex:none;
+  }
+  .panel .spec-block{
+    margin-top:auto;padding-top:22px;
+  }
+  .panel .spec-label{
+    font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--muted);margin-bottom:10px;
+  }
+  .panel .spec{
+    font-family:var(--mono);font-size:12px;color:var(--accent);
+    line-height:1.65;letter-spacing:.015em;
+    padding:14px 16px;border-radius:14px;
+    background:rgba(36,138,92,.06);border:1px solid rgba(36,138,92,.12);
+  }
+  .panel .close-row{
+    margin-top:18px;display:flex;gap:8px;
+  }
+  .ghost{
+    appearance:none;border:1px solid var(--line);background:var(--glass-strong);
+    border-radius:980px;padding:9px 16px;font-size:12px;font-weight:600;
+    color:var(--ink);cursor:pointer;
+    transition:background .2s,transform .18s var(--ease);
+  }
+  .ghost:hover{background:#fff}
+  .ghost:active{transform:scale(.97)}
+
+  /* ——— bottom HUD ——— */
+  .dock{
+    grid-column:1 / -1;grid-row:3;
+    display:flex;align-items:center;justify-content:center;
+    gap:18px;padding:0 24px;
+    border-top:1px solid var(--line);
+    background:rgba(245,245,247,.78);
+    backdrop-filter:saturate(180%) blur(24px);
+    -webkit-backdrop-filter:saturate(180%) blur(24px);
+    z-index:20;
+  }
+  .hud{
+    display:flex;gap:2px;align-items:center;
+    padding:4px;border-radius:980px;
+    background:var(--glass);
+    backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+    border:1px solid var(--line);box-shadow:var(--shadow-lg);
+  }
+  .hud button{
+    appearance:none;border:0;cursor:pointer;
+    font-size:13px;font-weight:600;letter-spacing:-.01em;
+    padding:12px 24px;border-radius:980px;
+    background:transparent;color:var(--ink);
+    transition:background .22s,color .22s,transform .18s var(--ease),box-shadow .22s;
+  }
+  .hud button:hover:not(:disabled){background:rgba(0,0,0,.04)}
+  .hud button:active:not(:disabled){transform:scale(.97)}
+  .hud button.primary{
+    background:var(--accent);color:#fff;
+    box-shadow:0 2px 14px rgba(36,138,92,.38);
+  }
+  .hud button.primary:hover:not(:disabled){background:#1f7a52}
+  .hud button:disabled{opacity:.32;cursor:default}
+  .dock-meta{
+    font-family:var(--mono);font-size:11px;font-weight:500;
+    color:var(--muted);letter-spacing:.08em;
+  }
+
+  .loader{
+    position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:16px;
+    background:var(--bg);transition:opacity .6s var(--ease);
+  }
+  .loader.hide{opacity:0;pointer-events:none}
+  .ring{
+    width:34px;height:34px;border-radius:50%;
+    border:2px solid rgba(0,0,0,.08);border-top-color:var(--accent);
+    animation:spin .85s cubic-bezier(.4,0,.2,1) infinite;
+  }
+  .loader-cap{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.06em}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  @media(max-width:1100px){
+    :root{--rail:76px;--panel:280px}
+    .panel h3{font-size:22px}
+  }
+  @media(max-width:860px){
+    .shell{
+      grid-template-columns:1fr;
+      grid-template-rows:56px minmax(0,1fr) min(38vh,280px) 80px;
+    }
+    .topbar{grid-template-columns:1fr;padding:0 14px}
+    .topbar .center,.topbar .right,.topbar .crumb{display:none}
+    .rail{
+      display:none;
+    }
+    .stage-wrap{grid-row:2;grid-column:1}
+    .panel{
+      grid-row:3;grid-column:1;
+      border-left:0;border-top:1px solid var(--line);
+      padding:18px 18px 14px;
+    }
+    .dock{grid-row:4;grid-column:1}
+    .panel h3{font-size:20px}
+    .hud button{padding:10px 16px;font-size:12px}
+    .stage-hint{font-size:11px;max-width:86vw;white-space:normal;text-align:center}
+  }
+</style>
+</head>
+<body>
+<div class="loader" id="loader">
+  <div class="ring"></div>
+  <div class="loader-cap">TC-SEN</div>
+</div>
+
+<div class="shell">
+  <header class="topbar">
+    <div class="left">
+      <a class="exit" href="index.html" aria-label="Back to pitch">←</a>
+      <span class="crumb"><b>TerraCore</b> · Field study</span>
+    </div>
+    <div class="center">
+      <div class="mark">Product</div>
+      <h1>TC-SEN</h1>
+    </div>
+    <div class="right">
+      <span class="badge">16 PARTS</span>
+    </div>
+  </header>
+
+  <aside class="rail" aria-label="Parts catalog">
+    <div class="rail-head">
+      <div class="k">Parts</div>
+      <div class="t">01–16</div>
+    </div>
+    <div class="rail-list" id="railList"></div>
+  </aside>
+
+  <div class="stage-wrap">
+    <div class="stage-grid" aria-hidden="true"></div>
+    <div class="floor-glow" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="stage"><canvas id="cv"></canvas></div>
+    <svg class="cad-overlay" id="cadOverlay" aria-hidden="true"></svg>
+    <div class="stage-hint" id="hint">Scroll to zoom · drag to orbit · pick a number or click the node</div>
+  </div>
+
+  <aside class="panel" id="panel" aria-live="polite">
+    <div class="panel-empty" id="panelEmpty">
+      <div class="glyph">◎</div>
+      <h2>Inspect the node</h2>
+      <p>Explode the assembly, then select any part. Specs and materials appear here — the stage stays clear.</p>
+    </div>
+    <div class="panel-body" id="panelBody">
+      <div class="id" id="pId">01</div>
+      <h3 id="pTitle">Part</h3>
+      <div class="chips" id="pChips"></div>
+      <p class="desc" id="pDesc"></p>
+      <div class="spec-block">
+        <div class="spec-label">Specification</div>
+        <div class="spec" id="pSpec"></div>
+      </div>
+      <div class="close-row">
+        <button type="button" class="ghost" id="panelClose">Deselect</button>
+      </div>
+    </div>
+  </aside>
+
+  <nav class="dock" aria-label="Assembly controls">
+    <div class="hud">
+      <button type="button" id="btnAssemble">Assemble</button>
+      <button type="button" class="primary" id="btnExplode">Explode</button>
+      <button type="button" id="btnReset">Reset view</button>
+    </div>
+    <span class="dock-meta" id="dockMeta">ASSEMBLED</span>
+  </nav>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="assets/js/tc-sen-parts.js"></script>
+<script>
+(function(){
+  "use strict";
+
+  var CATALOG = [
+    { id:"01", key:"antenna",  name:"LoRa whip antenna",   layer:"Air",     material:"Cu · SMA",        role:"Uplink",
+      desc:"Quarter-wave whip for 915 / 868 MHz. Carries hourly readings kilometres to a LoRaWAN gateway without cellular power draw.",
+      spec:"SMA / spring mount · sub-GHz · IP68 base seal" },
+    { id:"02", key:"solar",    name:"Solar top-up cell",   layer:"Cap",     material:"Mono-Si",         role:"Energy",
+      desc:"0.5 W monocrystalline disc sealed into the cap. Trickle-charges the primary cell in daylight so the decade-class battery lasts.",
+      spec:"0.5 W · epoxy sealed · bus-bar grid" },
+    { id:"03", key:"housing",  name:"Anodized housing",    layer:"Head",    material:"Al 6061-T6",      role:"Shell",
+      desc:"CNC aluminium body with forest-green anodize. Weather shell for electronics, LED aperture, and potting volume.",
+      spec:"Al · Type II anodize · IP68 with potting" },
+    { id:"04", key:"led",      name:"Status LED",          layer:"Head",    material:"GaN · epoxy",     role:"Status",
+      desc:"Single indicator for power, link, and fault states. Edge-lit through the housing aperture — readable at dusk.",
+      spec:"Green · edge-lit · PWM drive" },
+    { id:"05", key:"battery",  name:"Li-SOCl₂ cell",       layer:"Bay",     material:"Saft-class",      role:"Primary",
+      desc:"LS14500-class primary cell. Decade-class capacity for hourly reads without field swaps — the node’s quiet endurance.",
+      spec:"3.6 V · ~2.6 Ah · −40…+85 °C" },
+    { id:"06", key:"pcb",      name:"Main PCB + MCU",      layer:"Bay",     material:"FR-4 · 4-layer",  role:"Compute",
+      desc:"STM32L0 Cortex-M0+. Edge filtering and sensor fusion — noise cleaned before it leaves the node.",
+      spec:"ARM Cortex-M0+ · 4-layer · Au pads" },
+    { id:"07", key:"radio",    name:"SX1262 LoRa radio",   layer:"Bay",     material:"Semtech",         role:"RF",
+      desc:"Sub-GHz transceiver with matching network and shield can. Low-power uplink for the measure → verify loop.",
+      spec:"SX1262 · LoRaWAN · shielded" },
+    { id:"08", key:"collar",   name:"Steel sealing collar",layer:"Boundary",material:"Machined steel",  role:"Seal",
+      desc:"Brushed steel transition between air and soil. Holds the weatherproof boundary with twin O-ring grooves.",
+      spec:"Knurled · hex flats · dual groove" },
+    { id:"09", key:"oringA",   name:"Upper O-ring",        layer:"Seal",    material:"Viton",           role:"IP68",
+      desc:"Viton seal at the housing–collar joint. Keeps moisture out of the electronics bay under soil pressure.",
+      spec:"Viton · Ø groove matched · IP68" },
+    { id:"10", key:"oringB",   name:"Lower O-ring",        layer:"Seal",    material:"Viton",           role:"IP68",
+      desc:"Second Viton seal at the collar–shaft joint. Completes the soil / air boundary before the probe enters earth.",
+      spec:"Viton · dual-redundant with upper" },
+    { id:"11", key:"optics",   name:"NDIR + VIS-NIR stack",layer:"Sense",   material:"Sapphire · Si",   role:"Carbon",
+      desc:"Non-dispersive infrared CO₂ cell and VIS-NIR spectral triad — SOC indicator requiring regional calibration against lab samples.",
+      spec:"0–10k ppm · 400–1000 nm · AS7265x" },
+    { id:"12", key:"ring1",    name:"Moisture ring · 10 cm",layer:"Profile",material:"Cu electrodes",  role:"VWC",
+      desc:"Capacitance electrode reading volumetric water content at 10 cm. Normalises every carbon reading for wet/dry soils.",
+      spec:"VWC · ±2% · 10 cm depth" },
+    { id:"13", key:"ring2",    name:"Moisture ring · 25 cm",layer:"Profile",material:"Cu electrodes",  role:"VWC",
+      desc:"Mid-profile capacitance ring. Three depths keep wet and dry soils on equal terms across the plot.",
+      spec:"VWC · 25 cm · matched to ring 1/3" },
+    { id:"14", key:"ring3",    name:"Moisture ring · 40 cm",layer:"Profile",material:"Cu electrodes",  role:"VWC",
+      desc:"Deep capacitance ring at 40 cm. Completes the three-depth moisture profile for credit-grade normalisation.",
+      spec:"VWC · 40 cm · profile complete" },
+    { id:"15", key:"shaft",    name:"Probe shaft",         layer:"Spine",   material:"GF nylon",        role:"Structure",
+      desc:"Glass-filled nylon tube. Structural spine of the probe — rigid enough to drive by hand, light enough to carry.",
+      spec:"Ø ~32 mm · 45 cm reach · mold seams" },
+    { id:"16", key:"tip",      name:"316 SS auger tip",    layer:"Soil",    material:"316 stainless",   role:"Drive",
+      desc:"Machined stainless tip with helical flutes. Driven into the soil by hand — no trench, no power tools.",
+      spec:"316 SS · helical · hex drive recess" }
+  ];
+  var byKey = {};
+  CATALOG.forEach(function(c){ byKey[c.key] = c; });
+
+  var cv = document.getElementById("cv");
+  var stage = document.getElementById("stage");
+  var cadOverlay = document.getElementById("cadOverlay");
+  var loader = document.getElementById("loader");
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  /* distinct-but-harmonious CAD palette, one hue per part */
+  var CAD_COLORS = [
+    "#248A5C","#2F80ED","#EB5757","#F2994A","#9B51E0","#00A3A3","#C1477B","#E0A93B",
+    "#2D9CDB","#7A8A3A","#56A86B","#C0492B","#6D6AE0","#3AAF85","#B07A3B","#5B6B76"
+  ];
+  var hint = document.getElementById("hint");
+  var panel = document.getElementById("panel");
+  var panelEmpty = document.getElementById("panelEmpty");
+  var panelBody = document.getElementById("panelBody");
+  var pId = document.getElementById("pId");
+  var pTitle = document.getElementById("pTitle");
+  var pDesc = document.getElementById("pDesc");
+  var pSpec = document.getElementById("pSpec");
+  var pChips = document.getElementById("pChips");
+  var railList = document.getElementById("railList");
+  var btnExplode = document.getElementById("btnExplode");
+  var btnAssemble = document.getElementById("btnAssemble");
+  var btnReset = document.getElementById("btnReset");
+  var dockMeta = document.getElementById("dockMeta");
+
+  /* build rail */
+  CATALOG.forEach(function(c){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "part-btn";
+    b.dataset.key = c.key;
+    b.setAttribute("aria-label", c.id + " · " + c.name);
+    b.title = c.name;
+    b.innerHTML = '<span class="n">' + c.id + "</span>";
+    b.addEventListener("click", function(){
+      if(window.__tcsenIsolate) window.__tcsenIsolate(c.key);
+    });
+    railList.appendChild(b);
+  });
+
+  function clamp(v,a,b){ return v < a ? a : (v > b ? b : v); }
+  function lerp(a,b,t){ return a + (b - a) * t; }
+
+  function explodeOffset(i, n, homeY){
+    var golden = Math.PI * (3 - Math.sqrt(5));
+    var y = 1 - (i / Math.max(n - 1, 1)) * 2;
+    var rXZ = Math.sqrt(Math.max(0, 1 - y * y));
+    var theta = golden * i + homeY * 0.12;
+    var radius = 11.2 + (i % 5) * 0.75;
+    return {
+      x: Math.cos(theta) * rXZ * radius,
+      y: y * (radius * 0.84),
+      z: Math.sin(theta) * rXZ * radius
+    };
+  }
+
+  function setRailActive(key){
+    Array.prototype.forEach.call(railList.querySelectorAll(".part-btn"), function(el){
+      el.classList.toggle("on", el.dataset.key === key);
+    });
+  }
+
+  function init(){
+    if(!window.THREE || !window.TCSENParts){ loader.classList.add("hide"); return; }
+    var THREE = window.THREE;
+
+    var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.6));
+    renderer.setClearColor(0x000000, 0);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.16;
+    if("outputEncoding" in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
+    if("physicallyCorrectLights" in renderer) renderer.physicallyCorrectLights = true;
+
+    var scene = new THREE.Scene();
+    /* Locked “full node” framing — match product-study zoom (see all parts) */
+    /* pulled back so the whole node — antenna to tip — is in frame at start */
+    var HOME_CAM = { x: 10.4, y: 2.2, z: 30.2 };
+    var HOME_TARGET = { x: 0, y: -0.3, z: 0 };
+    var HOME_MIN_R = 9;
+    var HOME_MAX_R = 52;
+    /* exploded CAD framing — filled in once part sizes are known */
+    var EXP_CAM = { x: 5, y: 0, z: 40 };
+    var EXP_TARGET = { x: 0, y: 0, z: 0 };
+    var EXP_MIN_R = 20;
+    var EXP_MAX_R = 60;
+    /* isolate framing — node stays put, camera pans left so the pulled-out part has room */
+    var ISO_TARGET = { x: -2.8, y: 0, z: 0 };
+    var ISO_CAM = { x: 7.6, y: 2.5, z: 30.2 };
+    var ISO_PULL_X = -6.4; /* how far left the selected part travels (world units) */
+
+    var camera = new THREE.PerspectiveCamera(28, 1, 0.1, 200);
+    camera.position.set(HOME_CAM.x, HOME_CAM.y, HOME_CAM.z);
+    var downPos = null;
+
+    var orbit = {
+      target: new THREE.Vector3(HOME_TARGET.x, HOME_TARGET.y, HOME_TARGET.z),
+      spherical: new THREE.Spherical(),
+      dragging: false, moved: false,
+      lastX: 0, lastY: 0,
+      minR: HOME_MIN_R, maxR: HOME_MAX_R,
+      dampTheta: 0, dampPhi: 0
+    };
+    orbit.spherical.setFromVector3(camera.position.clone().sub(orbit.target));
+    function applyOrbit(){
+      var off = new THREE.Vector3().setFromSpherical(orbit.spherical);
+      camera.position.copy(orbit.target).add(off);
+      camera.lookAt(orbit.target);
+    }
+    function setHomeZoomLimits(){
+      orbit.minR = HOME_MIN_R;
+      orbit.maxR = HOME_MAX_R;
+    }
+    cv.addEventListener("pointerdown", function(e){
+      if(e.button !== 0) return;
+      orbit.dragging = true; orbit.moved = false;
+      orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+      downPos = { x: e.clientX, y: e.clientY };
+      cv.setPointerCapture(e.pointerId);
+    });
+    cv.addEventListener("pointermove", function(e){
+      if(!orbit.dragging) return;
+      var dx = e.clientX - orbit.lastX, dy = e.clientY - orbit.lastY;
+      if(dx * dx + dy * dy > 4) orbit.moved = true;
+      orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+      if(!orbit.moved) return;
+      orbit.spherical.theta -= dx * 0.0046;
+      orbit.spherical.phi = clamp(orbit.spherical.phi + dy * 0.0046, 0.18, Math.PI - 0.18);
+      applyOrbit();
+    });
+    cv.addEventListener("pointerup", function(e){
+      var wasMove = orbit.moved;
+      orbit.dragging = false;
+      if(wasMove){ downPos = null; return; }
+      tryPick(e);
+    });
+    cv.addEventListener("pointercancel", function(){ orbit.dragging = false; downPos = null; });
+    cv.addEventListener("wheel", function(e){
+      e.preventDefault();
+      /* gentle zoom — clamped so the full node stays readable */
+      orbit.spherical.radius = clamp(orbit.spherical.radius * (1 + e.deltaY * 0.0009), orbit.minR, orbit.maxR);
+      applyOrbit();
+    }, { passive: false });
+    applyOrbit();
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.34));
+    scene.add(new THREE.HemisphereLight(0xf8f8fa, 0xb8b8b4, 0.58));
+
+    var key = new THREE.DirectionalLight(0xfff6ee, 1.75);
+    key.position.set(-9, 15, 12);
+    key.castShadow = true;
+    key.shadow.mapSize.set(4096, 4096);
+    key.shadow.camera.near = 1; key.shadow.camera.far = 70;
+    key.shadow.camera.left = -18; key.shadow.camera.right = 18;
+    key.shadow.camera.top = 20; key.shadow.camera.bottom = -20;
+    key.shadow.bias = -0.00025; key.shadow.radius = 2.8;
+    scene.add(key);
+
+    scene.add(new THREE.DirectionalLight(0xe4ecff, 0.5).translateX(11).translateY(5).translateZ(4));
+    var rim = new THREE.DirectionalLight(0x9aebc4, 0.78);
+    rim.position.set(2, 7, -13);
+    scene.add(rim);
+    scene.add(new THREE.DirectionalLight(0xffffff, 0.26).translateY(-9).translateZ(5));
+
+    var ledLight = new THREE.PointLight(0x59e0a0, 0.95, 12, 2);
+    ledLight.position.set(0, 3.2, 2.8);
+    scene.add(ledLight);
+
+    var ground = new THREE.Mesh(
+      new THREE.CircleGeometry(60, 80),
+      new THREE.ShadowMaterial({ opacity: 0.15 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -6.5;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    var softDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(3.0, 64),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.055 })
+    );
+    softDisc.rotation.x = -Math.PI / 2;
+    softDisc.position.y = -6.48;
+    scene.add(softDisc);
+
+    function std(opts){ return new THREE.MeshStandardMaterial(opts); }
+    /* MeshPhysicalMaterial = clearcoat lacquer / anodize / optical sheen */
+    function phys(opts){ return new THREE.MeshPhysicalMaterial(opts); }
+    var mats = {
+      /* machined 316 stainless — high spec, brushed micro-finish added below */
+      steel: std({ color: 0xd8dce1, metalness: 1, roughness: 0.24, envMapIntensity: 1.35 }),
+      steelBright: std({ color: 0xeef1f4, metalness: 1, roughness: 0.13, envMapIntensity: 1.45 }),
+      steelDark: std({ color: 0x8a9199, metalness: 0.96, roughness: 0.36, envMapIntensity: 1.15 }),
+      /* glass-filled nylon — matte polymer with faint clearcoat sheen */
+      nylon: phys({ color: 0x2a2f34, metalness: 0.12, roughness: 0.52, clearcoat: 0.35, clearcoatRoughness: 0.5 }),
+      nylonDark: phys({ color: 0x181b1e, metalness: 0.14, roughness: 0.58, clearcoat: 0.3, clearcoatRoughness: 0.55 }),
+      /* type-III anodized aluminium — micro-grain under a satin clearcoat */
+      anodized: phys({ color: 0x244a30, metalness: 0.62, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.34, envMapIntensity: 1.1 }),
+      anodizedDark: phys({ color: 0x18301f, metalness: 0.58, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.4 }),
+      gold: std({ color: 0xe6c24f, metalness: 1, roughness: 0.19, envMapIntensity: 1.5 }),
+      copper: std({ color: 0xb87333, metalness: 0.98, roughness: 0.29, envMapIntensity: 1.35 }),
+      silver: std({ color: 0xc8d0d8, metalness: 1, roughness: 0.21, envMapIntensity: 1.4 }),
+      /* FR-4 solder-mask — real texture (map) assigned below */
+      pcb: phys({ color: 0xffffff, metalness: 0.0, roughness: 0.55, clearcoat: 0.28, clearcoatRoughness: 0.42 }),
+      /* black-epoxy IC package — glossy molded compound */
+      chip: phys({ color: 0x090a0b, metalness: 0.25, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.3 }),
+      glass: phys({ color: 0x0a1812, metalness: 0, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.72 }),
+      glassDark: phys({ color: 0x050808, metalness: 0, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.55 }),
+      sapphire: phys({ color: 0xbfe0f0, metalness: 0, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, transmission: 0.7, ior: 1.76, thickness: 0.4, transparent: true, opacity: 0.5 }),
+      led: std({ color: 0x9defc4, emissive: 0x37e08c, emissiveIntensity: 2.2, roughness: 0.25, metalness: 0 }),
+      ring: phys({ color: 0x3a9a68, metalness: 0.6, roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.35 }),
+      oring: std({ color: 0x121212, metalness: 0.0, roughness: 0.9 }),
+      solar: phys({ color: 0x0a0e0c, metalness: 0.55, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.2 }),
+      battery: std({ color: 0xc9a227, metalness: 0.85, roughness: 0.3, envMapIntensity: 1.2 }),
+      batteryLabel: phys({ color: 0xf2f0e6, metalness: 0.02, roughness: 0.55, clearcoat: 0.5, clearcoatRoughness: 0.3 }),
+      warning: std({ color: 0x1a1a1a, metalness: 0.1, roughness: 0.5 }),
+      opticsBody: phys({ color: 0x0e1012, metalness: 0.55, roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.32 }),
+      filterR: phys({ color: 0x8b2020, metalness: 0.1, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.78 }),
+      filterG: phys({ color: 0x206040, metalness: 0.1, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.78 }),
+      filterB: phys({ color: 0x1a3060, metalness: 0.1, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.78 })
+    };
+
+    try {
+      var pmrem = new THREE.PMREMGenerator(renderer);
+      var envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0xeef0f3);
+      var eKey = new THREE.DirectionalLight(0xffffff, 2.4);
+      eKey.position.set(-6, 12, 8);
+      envScene.add(eKey);
+      envScene.add(new THREE.DirectionalLight(0xb0c8ff, 1.0).translateX(10));
+      envScene.add(new THREE.DirectionalLight(0x7fd3a8, 1.2).translateZ(-12));
+      envScene.add(new THREE.AmbientLight(0xffffff, 0.85));
+      var envTex = pmrem.fromScene(envScene, 0.06).texture;
+      scene.environment = envTex;
+      Object.keys(mats).forEach(function(k){
+        if(mats[k] && mats[k].isMeshStandardMaterial){
+          mats[k].envMap = envTex;
+          mats[k].envMapIntensity = mats[k].metalness > 0.5 ? 1.4 : 0.85;
+          mats[k].needsUpdate = true;
+        }
+      });
+      pmrem.dispose();
+    } catch (err) {}
+
+    /* ——————————————————————————————————————————————————————————
+       Procedural PBR micro-detail — the difference between "CAD render"
+       and "photographed real object". Canvas-generated maps (offline,
+       no loaders): micro surface noise, brushed-metal anisotropy, and a
+       true FR-4 solder-mask + silkscreen texture for the PCB.
+       ——————————————————————————————————————————————————————————— */
+    function makeCanvasTex(w, h, draw, repeat){
+      var c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      draw(c.getContext("2d"), w, h);
+      var t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      if(repeat) t.repeat.set(repeat, repeat);
+      t.anisotropy = 8;
+      return t;
+    }
+
+    /* fine isotropic grain — bump + roughness break-up on every surface */
+    var microTex = makeCanvasTex(256, 256, function(ctx, w, h){
+      var img = ctx.createImageData(w, h), d = img.data;
+      for(var i = 0; i < d.length; i += 4){
+        var v = 128 + (Math.random() * 2 - 1) * 42;
+        d[i] = d[i+1] = d[i+2] = v; d[i+3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+    }, 5);
+
+    /* circumferential machining / brushed lines for stainless */
+    var brushedTex = makeCanvasTex(512, 512, function(ctx, w, h){
+      ctx.fillStyle = "#808080"; ctx.fillRect(0, 0, w, h);
+      for(var i = 0; i < 4200; i++){
+        var y = Math.random() * h, g = 96 + Math.random() * 80;
+        ctx.strokeStyle = "rgba(" + g + "," + g + "," + g + "," + (0.04 + Math.random() * 0.14) + ")";
+        ctx.lineWidth = Math.random() * 1.5;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y + (Math.random() * 2 - 1)); ctx.stroke();
+      }
+    }, 3);
+
+    /* true FR-4 board: solder mask + copper pour + gold pads + silkscreen */
+    var pcbTex = makeCanvasTex(512, 768, function(ctx, w, h){
+      ctx.fillStyle = "#0f5c31"; ctx.fillRect(0, 0, w, h);
+      for(var m = 0; m < 4000; m++){
+        ctx.fillStyle = "rgba(" + (Math.random() < 0.5 ? "255,255,255," : "0,0,0,") + (Math.random() * 0.05) + ")";
+        ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      ctx.strokeStyle = "rgba(198,150,50,0.55)"; ctx.lineCap = "round";
+      for(var t = 0; t < 46; t++){
+        ctx.lineWidth = 1 + Math.random() * 2.5;
+        ctx.beginPath();
+        var x = Math.random() * w, y = Math.random() * h;
+        ctx.moveTo(x, y);
+        for(var s = 0; s < 4; s++){
+          x += (Math.random() * 2 - 1) * 90; y += (Math.random() * 2 - 1) * 90;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#d9b64a";
+      for(var p = 0; p < 90; p++){
+        ctx.fillRect(Math.random() * w, Math.random() * h, 5 + Math.random() * 7, 5 + Math.random() * 7);
+      }
+      ctx.strokeStyle = "rgba(232,238,232,0.62)"; ctx.lineWidth = 1.4;
+      for(var k = 0; k < 40; k++){
+        var rx = Math.random() * w, ry = Math.random() * h;
+        ctx.strokeRect(rx, ry, 14 + Math.random() * 30, 10 + Math.random() * 22);
+      }
+    }, 1);
+
+    /* apply micro-grain everywhere, brushed finish to metals, map to PCB */
+    Object.keys(mats).forEach(function(k){
+      var m = mats[k];
+      if(!m || !m.isMeshStandardMaterial) return;
+      if(!m.bumpMap){ m.bumpMap = microTex; m.bumpScale = 0.004; }
+      if(m.roughness > 0.06 && !m.roughnessMap){ m.roughnessMap = microTex; }
+      m.needsUpdate = true;
+    });
+    [mats.steel, mats.steelBright, mats.steelDark, mats.silver, mats.battery].forEach(function(m){
+      m.bumpMap = brushedTex; m.bumpScale = 0.01; m.roughnessMap = brushedTex; m.needsUpdate = true;
+    });
+    mats.pcb.map = pcbTex;
+    mats.pcb.bumpMap = pcbTex; mats.pcb.bumpScale = 0.006;
+    mats.pcb.needsUpdate = true;
+
+    var factory = window.TCSENParts.create(THREE, mats);
+    var group = new THREE.Group();
+    scene.add(group);
+    var parts = [];
+
+    function register(key, mesh, home){
+      mesh.position.copy(home);
+      mesh.userData.key = key;
+      mesh.userData.pickable = true;
+      mesh.traverse(function(o){
+        if(o.isMesh){ o.userData.key = key; o.castShadow = true; o.receiveShadow = true; }
+      });
+      group.add(mesh);
+
+      var rec = {
+        mesh: mesh, key: key,
+        home: home.clone(),
+        explode: home.clone(),
+        isolate: new THREE.Vector3(0, 0.15, 0),
+        rotHome: { x: mesh.rotation.x, y: mesh.rotation.y, z: mesh.rotation.z },
+        rotExplode: { x: 0, y: (Math.random() - 0.5) * 0.45, z: (Math.random() - 0.5) * 0.3 }
+      };
+      parts.push(rec);
+      return mesh;
+    }
+
+    register("tip", factory.tip(), new THREE.Vector3(0, -5.4, 0));
+    register("shaft", factory.shaft(), new THREE.Vector3(0, -3.55, 0));
+    register("ring3", factory.ring(), new THREE.Vector3(0, -2.1, 0));
+    register("ring2", factory.ring(), new THREE.Vector3(0, -1.4, 0));
+    register("ring1", factory.ring(), new THREE.Vector3(0, -0.7, 0));
+    register("optics", factory.optics(), new THREE.Vector3(0, 0.05, 0));
+    register("oringB", factory.oring(), new THREE.Vector3(0, 0.55, 0));
+    register("collar", factory.collar(), new THREE.Vector3(0, 1.1, 0));
+    register("oringA", factory.oring(), new THREE.Vector3(0, 1.65, 0));
+    register("battery", factory.battery(), new THREE.Vector3(0, 2.55, 0));
+    register("pcb", factory.pcb(), new THREE.Vector3(0.58, 2.55, 0));
+    register("radio", factory.radio(), new THREE.Vector3(-0.48, 3.25, 0));
+    register("housing", factory.housing(), new THREE.Vector3(0, 2.9, 0));
+    register("led", factory.led(), new THREE.Vector3(0, 3.35, factory.R * 1.5));
+    register("solar", factory.solar(), new THREE.Vector3(0, 4.05, 0));
+    register("antenna", factory.antenna(), new THREE.Vector3(0, 4.85, 0));
+
+    /* ——— CAD exploded layout: even vertical sequence, spaced by real part height ——— */
+    var ordered = parts.slice().sort(function(a, b){ return b.home.y - a.home.y; });
+    var CAD_GAP = 0.62;
+    var totalSpan = 0;
+    ordered.forEach(function(p){
+      var box = new THREE.Box3().setFromObject(p.mesh);
+      var hh = box.max.y - box.min.y;
+      if(!isFinite(hh) || hh <= 0) hh = 0.4;
+      p.cadH = Math.min(hh, 3.0);
+      totalSpan += p.cadH + CAD_GAP;
+    });
+    totalSpan -= CAD_GAP;
+    var cursorY = totalSpan / 2;
+    ordered.forEach(function(p, k){
+      cursorY -= p.cadH / 2;
+      p.explode.set(0, cursorY, 0);
+      cursorY -= p.cadH / 2 + CAD_GAP;
+      p.cadRow = Math.floor(k / 2);
+      p.cadSide = k % 2;          /* 0 = left column, 1 = right column */
+      p.cadColor = CAD_COLORS[parts.indexOf(p) % CAD_COLORS.length];
+    });
+    var cadRowsPerSide = Math.ceil(ordered.length / 2);
+
+    /* frame the whole exploded column */
+    (function(){
+      var halfFOV = (camera.fov * 0.5) * Math.PI / 180;
+      var dist = (totalSpan * 0.5 + 1.6) / Math.tan(halfFOV);
+      EXP_CAM = { x: dist * 0.14, y: 0, z: dist * 0.99 };
+      EXP_TARGET = { x: 0, y: 0, z: 0 };
+      EXP_MIN_R = dist * 0.5;
+      EXP_MAX_R = dist * 1.5;
+    })();
+
+    /* build one leader-line + label group per part */
+    function buildCad(){
+      parts.forEach(function(p){
+        var info = byKey[p.key] || {};
+        var g = document.createElementNS(SVGNS, "g");
+        g.setAttribute("class", "cadgrp");
+        g.setAttribute("data-key", p.key);
+
+        var hit = document.createElementNS(SVGNS, "polyline");
+        hit.setAttribute("class", "cad-hit");
+
+        var lead = document.createElementNS(SVGNS, "polyline");
+        lead.setAttribute("class", "cad-lead");
+        lead.setAttribute("stroke", p.cadColor);
+
+        var dot = document.createElementNS(SVGNS, "circle");
+        dot.setAttribute("class", "cad-dot");
+        dot.setAttribute("r", "3.4");
+        dot.setAttribute("fill", p.cadColor);
+
+        var badgeHit = document.createElementNS(SVGNS, "circle");
+        badgeHit.setAttribute("class", "cad-badge-hit");
+        badgeHit.setAttribute("r", "18");
+
+        var badge = document.createElementNS(SVGNS, "circle");
+        badge.setAttribute("class", "cad-badge");
+        badge.setAttribute("r", "9.5");
+        badge.setAttribute("fill", p.cadColor);
+
+        var num = document.createElementNS(SVGNS, "text");
+        num.setAttribute("class", "cad-num");
+        num.setAttribute("dy", "3.3");
+        num.textContent = info.id || "";
+
+        var label = document.createElementNS(SVGNS, "text");
+        label.setAttribute("class", "cad-label");
+        label.textContent = info.name || p.key;
+
+        var sub = document.createElementNS(SVGNS, "text");
+        sub.setAttribute("class", "cad-sub");
+        sub.textContent = info.material || "";
+
+        g.appendChild(hit); g.appendChild(lead); g.appendChild(dot);
+        g.appendChild(badgeHit); g.appendChild(badge); g.appendChild(num);
+        g.appendChild(label); g.appendChild(sub);
+        cadOverlay.appendChild(g);
+        p.cad = { g: g, hit: hit, lead: lead, dot: dot, badgeHit: badgeHit, badge: badge, num: num, label: label, sub: sub };
+      });
+    }
+    buildCad();
+
+    function setCadHot(key){
+      parts.forEach(function(p){
+        if(!p.cad || !p.cad.g) return;
+        var on = !!key && p.key === key;
+        p.cad.g.classList.toggle("hot", on);
+        if(on){
+          p.cad.dot.setAttribute("r", "4.8");
+          p.cad.badge.setAttribute("r", "10.8");
+        } else {
+          p.cad.dot.setAttribute("r", "3.4");
+          p.cad.badge.setAttribute("r", "9.5");
+        }
+      });
+    }
+
+    function wireCadInteractivity(){
+      parts.forEach(function(p){
+        if(!p.cad) return;
+        var g = p.cad.g;
+        g.addEventListener("pointerenter", function(){
+          if(mode !== "exploded" || tweening) return;
+          setHover(p.key);
+        });
+        g.addEventListener("pointerleave", function(){
+          if(mode !== "exploded" || tweening) return;
+          setHover(null);
+        });
+        g.addEventListener("click", function(e){
+          e.stopPropagation();
+          if(mode !== "exploded" || tweening) return;
+          isolatePart(p.key);
+        });
+      });
+    }
+    wireCadInteractivity();
+
+    /* dotted "this is where it belongs" callout for isolate mode */
+    var iso = (function buildIso(){
+      var lead = document.createElementNS(SVGNS, "line");
+      lead.setAttribute("class", "iso-lead isogrp");
+      var ring = document.createElementNS(SVGNS, "circle");
+      ring.setAttribute("class", "iso-ring isogrp");
+      ring.setAttribute("r", "7.5");
+      var ringDot = document.createElementNS(SVGNS, "circle");
+      ringDot.setAttribute("class", "iso-ringdot isogrp");
+      ringDot.setAttribute("r", "2.4");
+      cadOverlay.appendChild(lead); cadOverlay.appendChild(ring);
+      cadOverlay.appendChild(ringDot);
+      return { lead: lead, ring: ring, ringDot: ringDot };
+    })();
+
+    var _isoHome = new THREE.Vector3();
+    var _isoPart = new THREE.Vector3();
+    function updateIsoOverlay(){
+      var part = parts.find(function(p){ return p.key === selectedKey; });
+      if(!part){ return; }
+      var w = stage.clientWidth, h = stage.clientHeight;
+      /* origin = the empty slot where the part belongs (its home, in world space) */
+      _isoHome.set(part.home.x, part.home.y, part.home.z);
+      group.localToWorld(_isoHome);
+      _isoHome.project(camera);
+      var ox = (_isoHome.x * 0.5 + 0.5) * w, oy = (-_isoHome.y * 0.5 + 0.5) * h;
+      /* destination = the pulled-out part */
+      part.mesh.getWorldPosition(_isoPart);
+      _isoPart.project(camera);
+      var tx = (_isoPart.x * 0.5 + 0.5) * w, ty = (-_isoPart.y * 0.5 + 0.5) * h;
+      /* shorten the line so it starts just outside the origin ring */
+      var dx = tx - ox, dy = ty - oy, len = Math.hypot(dx, dy) || 1;
+      var sx = ox + (dx / len) * 9, sy = oy + (dy / len) * 9;
+      iso.lead.setAttribute("x1", sx.toFixed(1)); iso.lead.setAttribute("y1", sy.toFixed(1));
+      iso.lead.setAttribute("x2", tx.toFixed(1)); iso.lead.setAttribute("y2", ty.toFixed(1));
+      iso.ring.setAttribute("cx", ox.toFixed(1)); iso.ring.setAttribute("cy", oy.toFixed(1));
+      iso.ringDot.setAttribute("cx", ox.toFixed(1)); iso.ringDot.setAttribute("cy", oy.toFixed(1));
+    }
+
+    /* keep the isolated part readable on the white stage: tint + crisp edge outline */
+    function _isoTint(m){
+      var c = m.clone();
+      if(c.color) c.color.lerp(new THREE.Color(0x2f8f5f), 0.34);
+      if("emissive" in c && c.emissive){
+        c.emissive = new THREE.Color(0x123f2b);
+        c.emissiveIntensity = Math.max(c.emissiveIntensity || 0, 0.16);
+      }
+      return c;
+    }
+    function applyIsoHighlight(part, on){
+      part.mesh.traverse(function(o){
+        if(o.isMesh && o.material){
+          if(on){
+            if(!o.userData._isoOrigMat){
+              o.userData._isoOrigMat = o.material;
+              o.userData._isoTintMat = Array.isArray(o.material)
+                ? o.material.map(_isoTint) : _isoTint(o.material);
+            }
+            o.material = o.userData._isoTintMat;
+          } else if(o.userData._isoOrigMat){
+            o.material = o.userData._isoOrigMat;
+          }
+          /* build a dark edge outline once, toggle visibility */
+          if(on && o.geometry && !o.userData._isoEdge){
+            try{
+              var eg = new THREE.EdgesGeometry(o.geometry, 32);
+              var ls = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({
+                color: 0x134a34, transparent: true, opacity: 0.55, depthTest: true
+              }));
+              ls.renderOrder = 4;
+              o.add(ls);
+              o.userData._isoEdge = ls;
+            }catch(e){}
+          }
+          if(o.userData._isoEdge) o.userData._isoEdge.visible = on;
+        }
+      });
+    }
+
+    function updateCadOverlay(){
+      if(mode !== "exploded"){ return; }
+      var w = stage.clientWidth, h = stage.clientHeight;
+      var topPad = h * 0.075, botPad = h * 0.925;
+      var rowGap = (botPad - topPad) / Math.max(cadRowsPerSide - 1, 1);
+      var colL = Math.max(168, w * 0.205);
+      var colR = w - colL;
+      var wp = new THREE.Vector3();
+
+      parts.forEach(function(p){
+        if(!p.cad) return;
+        p.mesh.getWorldPosition(wp);
+        wp.project(camera);
+        var px = (wp.x * 0.5 + 0.5) * w;
+        var py = (-wp.y * 0.5 + 0.5) * h;
+
+        var left = p.cadSide === 0;
+        var bx = left ? colL : colR;
+        var by = topPad + p.cadRow * rowGap;
+
+        p.cad.dot.setAttribute("cx", px.toFixed(1));
+        p.cad.dot.setAttribute("cy", py.toFixed(1));
+        p.cad.badge.setAttribute("cx", bx.toFixed(1));
+        p.cad.badge.setAttribute("cy", by.toFixed(1));
+        p.cad.num.setAttribute("x", bx.toFixed(1));
+        p.cad.num.setAttribute("y", by.toFixed(1));
+
+        var stub = left ? bx + 34 : bx - 34;
+        var start = left ? bx + 11 : bx - 11;
+        var pts =
+          start.toFixed(1) + "," + by.toFixed(1) + " " +
+          stub.toFixed(1) + "," + by.toFixed(1) + " " +
+          px.toFixed(1) + "," + py.toFixed(1);
+        p.cad.hit.setAttribute("points", pts);
+        p.cad.lead.setAttribute("points", pts);
+
+        p.cad.badgeHit.setAttribute("cx", bx.toFixed(1));
+        p.cad.badgeHit.setAttribute("cy", by.toFixed(1));
+
+        var tx = left ? bx - 15 : bx + 15;
+        var anchor = left ? "end" : "start";
+        p.cad.label.setAttribute("x", tx.toFixed(1));
+        p.cad.label.setAttribute("y", (by - 3).toFixed(1));
+        p.cad.label.setAttribute("text-anchor", anchor);
+        p.cad.sub.setAttribute("x", tx.toFixed(1));
+        p.cad.sub.setAttribute("y", (by + 11).toFixed(1));
+        p.cad.sub.setAttribute("text-anchor", anchor);
+      });
+    }
+
+    var mode = "assembled";
+    var selectedKey = null;
+    var explodeT = { v: 0 };
+    var tweening = false;
+    var idle = { a: 0 };
+
+    function setHint(t){
+      hint.classList.add("hide");
+      setTimeout(function(){
+        hint.textContent = t;
+        hint.classList.remove("hide");
+      }, 180);
+    }
+    function setMeta(t){ dockMeta.textContent = t; }
+
+    function showPanel(key){
+      var info = byKey[key]; if(!info) return;
+      pId.textContent = info.id;
+      pTitle.textContent = info.name;
+      pDesc.textContent = info.desc;
+      pSpec.textContent = info.spec;
+      pChips.innerHTML =
+        '<span class="chip accent">' + info.role + "</span>" +
+        '<span class="chip">' + info.layer + "</span>" +
+        '<span class="chip">' + info.material + "</span>";
+      panelEmpty.classList.add("hide");
+      panelEmpty.setAttribute("aria-hidden", "true");
+      panelBody.classList.remove("open");
+      void panelBody.offsetWidth;
+      panelBody.classList.add("open");
+      panelBody.removeAttribute("aria-hidden");
+      panel.classList.add("live");
+      setRailActive(key);
+    }
+    function hidePanel(){
+      selectedKey = null;
+      panelBody.classList.remove("open");
+      panelBody.setAttribute("aria-hidden", "true");
+      panelEmpty.classList.remove("hide");
+      panelEmpty.removeAttribute("aria-hidden");
+      panel.classList.remove("live");
+      setRailActive(null);
+    }
+
+    function layoutFromExplodeT(){
+      if(mode === "isolated") return;
+      var e = explodeT.v;
+      parts.forEach(function(p){
+        p.mesh.position.set(
+          lerp(p.home.x, p.explode.x, e),
+          lerp(p.home.y, p.explode.y, e),
+          lerp(p.home.z, p.explode.z, e)
+        );
+        p.mesh.rotation.x = lerp(p.rotHome.x, p.rotHome.x + p.rotExplode.x, e);
+        p.mesh.rotation.y = lerp(p.rotHome.y, p.rotHome.y + p.rotExplode.y, e);
+        p.mesh.rotation.z = lerp(p.rotHome.z, p.rotHome.z + p.rotExplode.z, e);
+      });
+    }
+
+    function setPartOpacity(mesh, op){
+      mesh.traverse(function(o){
+        if(!o.isMesh || !o.material) return;
+        var matsA = Array.isArray(o.material) ? o.material : [o.material];
+        matsA.forEach(function(m){
+          if(!m.userData) m.userData = {};
+          if(m.userData._baseOp == null) m.userData._baseOp = m.opacity != null ? m.opacity : 1;
+          var base = m.userData._baseOp;
+          m.transparent = true;
+          m.opacity = base * op;
+          m.depthWrite = op > 0.5;
+          m.needsUpdate = true;
+        });
+      });
+    }
+
+    function animateExplode(toExploded){
+      if(tweening) return;
+      tweening = true;
+      setHover(null);
+      setCadHot(null);
+      hidePanel();
+      cadOverlay.classList.remove("isomode");
+      parts.forEach(function(p){
+        setPartOpacity(p.mesh, 1);
+        applyIsoHighlight(p, false);
+        p.mesh.scale.set(1, 1, 1);
+      });
+      mode = toExploded ? "exploded" : "assembled";
+      setHint(toExploded ? "CAD view · scroll to zoom, drag to orbit" : "Scroll to zoom · click any part to isolate it");
+      setMeta(toExploded ? "EXPLODED · CAD" : "ASSEMBLED");
+      btnExplode.disabled = toExploded;
+      btnAssemble.disabled = !toExploded;
+      if(!toExploded) cadOverlay.classList.remove("on");
+
+      gsap.to(explodeT, {
+        v: toExploded ? 1 : 0,
+        duration: 2.15,
+        ease: "expo.inOut",
+        onUpdate: layoutFromExplodeT,
+        onComplete: function(){
+          tweening = false;
+          if(toExploded) cadOverlay.classList.add("on");
+        }
+      });
+
+      gsap.to(camera.position, {
+        x: toExploded ? EXP_CAM.x : HOME_CAM.x,
+        y: toExploded ? EXP_CAM.y : HOME_CAM.y,
+        z: toExploded ? EXP_CAM.z : HOME_CAM.z,
+        duration: 2.15,
+        ease: "expo.inOut",
+        onUpdate: function(){
+          orbit.spherical.setFromVector3(camera.position.clone().sub(orbit.target));
+        }
+      });
+      gsap.to(orbit.target, {
+        x: toExploded ? EXP_TARGET.x : HOME_TARGET.x,
+        y: toExploded ? EXP_TARGET.y : HOME_TARGET.y,
+        z: toExploded ? EXP_TARGET.z : HOME_TARGET.z,
+        duration: 2.15,
+        ease: "expo.inOut",
+        onUpdate: applyOrbit
+      });
+      gsap.to(renderer, {
+        toneMappingExposure: toExploded ? 1.18 : 1.14,
+        duration: 2.15,
+        ease: "power2.inOut"
+      });
+      if(toExploded){
+        orbit.minR = EXP_MIN_R;
+        orbit.maxR = EXP_MAX_R;
+      } else {
+        setHomeZoomLimits();
+      }
+    }
+
+    function isolatePart(key){
+      if(tweening) return;
+      var part = parts.find(function(p){ return p.key === key; });
+      if(!part) return;
+
+      if(mode === "isolated" && selectedKey === key){
+        resetIsolation();
+        return;
+      }
+
+      tweening = true;
+      setHover(null);
+      selectedKey = key;
+      mode = "isolated";
+      explodeT.v = 0;
+      setHint("Deselect or pick another part to return");
+      setMeta("ISOLATED · " + (byKey[key] ? byKey[key].id : ""));
+      btnExplode.disabled = false;
+      btnAssemble.disabled = false;
+      showPanel(key);
+
+      /* the node stays fully assembled & visible — only the chosen part leaves its slot */
+      var done = 0;
+      parts.forEach(function(p){
+        gsap.killTweensOf(p.mesh.position);
+        gsap.killTweensOf(p.mesh.rotation);
+        gsap.killTweensOf(p.mesh.scale);
+        setPartOpacity(p.mesh, 1);
+        var isSel = p.key === key;
+        if(isSel){
+          applyIsoHighlight(p, true);
+          gsap.to(p.mesh.position, {
+            x: ISO_PULL_X, y: p.home.y, z: p.home.z + 1.8,
+            duration: 1.15, ease: "expo.out",
+            onComplete: function(){ done++; if(done >= parts.length) tweening = false; }
+          });
+          gsap.to(p.mesh.scale, { x: 1.55, y: 1.55, z: 1.55, duration: 1.15, ease: "expo.out" });
+          gsap.to(p.mesh.rotation, {
+            x: p.rotHome.x, y: p.rotHome.y + Math.PI * 0.35, z: p.rotHome.z,
+            duration: 1.3, ease: "power3.out"
+          });
+        } else {
+          applyIsoHighlight(p, false);
+          gsap.to(p.mesh.position, {
+            x: p.home.x, y: p.home.y, z: p.home.z,
+            duration: 0.9, ease: "power3.inOut",
+            onComplete: function(){ done++; if(done >= parts.length) tweening = false; }
+          });
+          gsap.to(p.mesh.rotation, {
+            x: p.rotHome.x, y: p.rotHome.y, z: p.rotHome.z,
+            duration: 0.9, ease: "power3.inOut"
+          });
+          gsap.to(p.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.5 });
+        }
+      });
+
+      /* pan left so both the node and the pulled-out part sit comfortably in frame */
+      gsap.to(camera.position, {
+        x: ISO_CAM.x, y: ISO_CAM.y, z: ISO_CAM.z,
+        duration: 1.15, ease: "expo.out",
+        onUpdate: function(){
+          orbit.spherical.setFromVector3(camera.position.clone().sub(orbit.target));
+        }
+      });
+      gsap.to(orbit.target, {
+        x: ISO_TARGET.x, y: ISO_TARGET.y, z: ISO_TARGET.z,
+        duration: 1.15, ease: "expo.out",
+        onUpdate: applyOrbit
+      });
+      setHomeZoomLimits();
+      cadOverlay.classList.add("isomode");
+      cadOverlay.classList.add("on");
+    }
+
+    function resetIsolation(){
+      tweening = true;
+      setHover(null);
+      setCadHot(null);
+      hidePanel();
+      mode = "assembled";
+      explodeT.v = 0;
+      setHint("Drag to orbit · pick a number or click the node");
+      setMeta("ASSEMBLED");
+      btnExplode.disabled = false;
+      btnAssemble.disabled = true;
+      cadOverlay.classList.remove("on");
+      cadOverlay.classList.remove("isomode");
+      var done = 0;
+      parts.forEach(function(p){
+        setPartOpacity(p.mesh, 1);
+        applyIsoHighlight(p, false);
+        gsap.to(p.mesh.position, {
+          x: p.home.x, y: p.home.y, z: p.home.z,
+          duration: 1.05, ease: "expo.inOut",
+          onComplete: function(){
+            done++;
+            if(done >= parts.length) tweening = false;
+          }
+        });
+        gsap.to(p.mesh.rotation, {
+          x: p.rotHome.x, y: p.rotHome.y, z: p.rotHome.z,
+          duration: 1.05, ease: "power3.inOut"
+        });
+        gsap.to(p.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.5 });
+      });
+      gsap.to(camera.position, {
+        x: HOME_CAM.x, y: HOME_CAM.y, z: HOME_CAM.z, duration: 1.05, ease: "expo.inOut",
+        onUpdate: function(){
+          orbit.spherical.setFromVector3(camera.position.clone().sub(orbit.target));
+        }
+      });
+      gsap.to(orbit.target, {
+        x: HOME_TARGET.x, y: HOME_TARGET.y, z: HOME_TARGET.z, duration: 1.05, ease: "expo.inOut",
+        onUpdate: applyOrbit
+      });
+      setHomeZoomLimits();
+    }
+
+    var raycaster = new THREE.Raycaster();
+    var pointer = new THREE.Vector2();
+
+    /* ——— per-part hover glow (no shared-material bleed) ——— */
+    var hoverKey = null;
+    function applyGlow(part, on){
+      if(!part) return;
+      gsap.to(part.mesh.scale, {
+        x: on ? 1.02 : 1, y: on ? 1.02 : 1, z: on ? 1.02 : 1,
+        duration: on ? 0.32 : 0.28, ease: "power2.out", overwrite: true
+      });
+    }
+    function setHover(key){
+      if(hoverKey === key) return;
+      if(hoverKey){
+        var prev = parts.find(function(p){ return p.key === hoverKey; });
+        applyGlow(prev, false);
+      }
+      hoverKey = key;
+      if(key){
+        var cur = parts.find(function(p){ return p.key === key; });
+        applyGlow(cur, true);
+      }
+      if(mode === "exploded") setCadHot(key);
+      cv.style.cursor = key ? "pointer" : "grab";
+    }
+
+    cv.addEventListener("pointermove", function(e){
+      if(orbit.dragging){ if(hoverKey) setHover(null); return; }
+      if(tweening || (mode !== "assembled" && mode !== "exploded")){ if(hoverKey) setHover(null); return; }
+      var rect = cv.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      var hits = raycaster.intersectObjects(pickables(), true);
+      setHover(hits.length ? keyFromObject(hits[0].object) : null);
+    });
+    cv.addEventListener("pointerleave", function(){
+      if(mode === "exploded") return;
+      setHover(null);
+    });
+
+    function pickables(){
+      var list = [];
+      parts.forEach(function(p){
+        p.mesh.traverse(function(o){ if(o.isMesh) list.push(o); });
+      });
+      return list;
+    }
+    function keyFromObject(obj){
+      var o = obj;
+      while(o){
+        if(o.userData && o.userData.key) return o.userData.key;
+        o = o.parent;
+      }
+      return null;
+    }
+    function tryPick(e){
+      if(!downPos) return;
+      var dx = e.clientX - downPos.x, dy = e.clientY - downPos.y;
+      downPos = null;
+      if(dx * dx + dy * dy > 49) return;
+      var rect = cv.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      var hits = raycaster.intersectObjects(pickables(), true);
+      if(!hits.length) return;
+      var key = keyFromObject(hits[0].object);
+      if(key) isolatePart(key);
+    }
+
+    btnExplode.addEventListener("click", function(){ animateExplode(true); });
+    btnAssemble.addEventListener("click", function(){
+      if(mode === "isolated"){ resetIsolation(); return; }
+      animateExplode(false);
+    });
+    btnReset.addEventListener("click", function(){ resetIsolation(); });
+    document.getElementById("panelClose").addEventListener("click", function(){
+      if(mode === "isolated") resetIsolation();
+      else hidePanel();
+    });
+
+    window.__tcsenIsolate = isolatePart;
+    window.__tcsenExplode = function(){ animateExplode(true); };
+    window.__tcsenAssemble = function(){ animateExplode(false); };
+
+    function resize(){
+      var w = stage.clientWidth, h = stage.clientHeight;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.6));
+      renderer.setSize(w, h, false);
+      camera.aspect = w / Math.max(h, 1);
+      camera.updateProjectionMatrix();
+      cadOverlay.setAttribute("width", w);
+      cadOverlay.setAttribute("height", h);
+      cadOverlay.setAttribute("viewBox", "0 0 " + w + " " + h);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function tick(t){
+      requestAnimationFrame(tick);
+      idle.a = (t || 0) * 0.00032;
+      if(mode === "assembled" && !tweening && !orbit.dragging){
+        group.rotation.y = Math.sin(idle.a) * 0.035;
+        group.position.y = Math.sin(idle.a * 1.25) * 0.035;
+      } else if(mode !== "assembled"){
+        group.rotation.y = lerp(group.rotation.y, 0, 0.09);
+        group.position.y = lerp(group.position.y, 0, 0.09);
+      }
+      if(mats.led){
+        mats.led.emissiveIntensity = 1.55 + Math.sin((t || 0) * 0.0028) * 0.5;
+      }
+      if(ledLight){
+        ledLight.intensity = 0.68 + Math.sin((t || 0) * 0.0028) * 0.22;
+      }
+      if(mode === "isolated") updateIsoOverlay();
+      else updateCadOverlay();
+      renderer.render(scene, camera);
+    }
+    layoutFromExplodeT();
+    btnAssemble.disabled = true;
+    requestAnimationFrame(tick);
+    setTimeout(function(){ loader.classList.add("hide"); }, 260);
+  }
+
+  if(document.readyState === "complete") init();
+  else window.addEventListener("load", init);
+})();
+</script>
+</body>
+</html>
